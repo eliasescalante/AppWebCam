@@ -1,0 +1,20 @@
+{
+  "name": "FORM — Contador de reps con IA",
+  "short_name": "FORM",
+  "description": "Contador inteligente de repeticiones y corrector de postura con la cámara del celular.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06070a",
+  "theme_color": "#06070a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

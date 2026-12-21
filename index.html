@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FORM · Contador de reps con IA</title>
+  <meta name="description" content="Contador inteligente de repeticiones y corrector de postura con la cámara de tu celular. Todo se procesa en tu dispositivo." />
+
+  <meta name="theme-color" content="#06070a" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FORM" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://storage.googleapis.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app">
+
+    <!-- Capa de video + esqueleto (se espeja en cámara frontal) -->
+    <div class="stage" id="stage">
+      <video id="video" class="stage__video" playsinline webkit-playsinline muted autoplay disablepictureinpicture aria-hidden="true"></video>
+      <canvas id="overlay" class="stage__canvas" aria-hidden="true"></canvas>
+      <div class="stage__shade" aria-hidden="true"></div>
+    </div>
+
+    <!-- Barra superior -->
+    <header class="hud topbar">
+      <div class="brand">
+        <span class="brand__dot" aria-hidden="true"></span>
+        <span>FORM</span>
+      </div>
+      <button id="flipBtn" class="icon-btn" type="button" aria-label="Cambiar cámara" title="Cambiar cámara" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
+          <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5" />
+          <circle cx="12" cy="12" r="3" />
+          <path d="m18 22-3-3 3-3" />
+          <path d="m6 2 3 3-3 3" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Selector de ejercicio -->
+    <nav class="hud picker-wrap" aria-label="Ejercicio">
+      <div class="picker" id="picker" role="tablist" aria-label="Elegí un ejercicio"></div>
+      <p class="cue" id="cameraHint"></p>
+    </nav>
+
+    <!-- Contador gigante + métricas -->
+    <section class="hud hud--stats" aria-label="Progreso">
+      <div class="reps">
+        <span class="reps__value" id="repValue">0</span>
+        <span class="reps__unit">reps</span>
+      </div>
+      <div class="stats__meta">
+        <span class="meta__item"><span class="meta__label">Tiempo</span><span id="timerValue">00:00</span></span>
+        <span class="meta__sep" aria-hidden="true"></span>
+        <span class="meta__item"><span class="meta__label">Ángulo</span><span id="angleValue">—°</span></span>
+        <span class="badge" id="stageBadge" data-stage="none">LISTO</span>
+      </div>
+    </section>
+
+    <!-- Feedback + controles -->
+    <footer class="hud hud--dock">
+      <div class="feedback" id="feedback" data-tone="idle" role="status" aria-live="polite">
+        <span class="feedback__dot" aria-hidden="true"></span>
+        <span class="feedback__text" id="feedbackText">Activá la cámara para empezar</span>
+      </div>
+
+      <div class="controls">
+        <button id="resetBtn" class="ctl" type="button" aria-label="Reiniciar contador" title="Reiniciar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="playBtn" class="ctl ctl--primary" type="button" data-playing="false" aria-label="Empezar" title="Empezar / Pausar">
+          <svg class="icon icon--play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l11.2-6.8a1 1 0 0 0 0-1.7L9.52 4.35A1 1 0 0 0 8 5.2Z" fill="currentColor" />
+          </svg>
+          <svg class="icon icon--pause" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="4.5" width="4.2" height="15" rx="1.4" fill="currentColor" />
+            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" fill="currentColor" />
+          </svg>
+        </button>
+
+        <button id="soundBtn" class="ctl" type="button" data-muted="false" aria-label="Silenciar sonido" title="Sonido">
+          <svg class="icon icon--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.8 5.2a9 9 0 0 1 0 13.6" />
+          </svg>
+          <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            <path d="m16 9 5 6" />
+            <path d="m21 9-5 6" />
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Pantalla de inicio / carga / errores -->
+    <div class="gate" id="gate">
+      <div class="gate__inner">
+        <div class="gate__top">
+          <span class="gate__pill">IA en tu dispositivo</span>
+          <h1 class="gate__title">FORM<span>.</span></h1>
+          <p class="gate__sub">Contador de repeticiones con detección de postura en tiempo real. Apoyá el celular, entrená y dejá que la cámara cuente.</p>
+        </div>
+
+        <ol class="gate__steps">
+          <li><b>1</b><span>Apoyá el celular <strong>de perfil</strong>, a 2–3 metros.</span></li>
+          <li><b>2</b><span>Elegí el ejercicio y activá la cámara.</span></li>
+          <li><b>3</b><span>Hacé las reps: la app cuenta y te corrige la postura.</span></li>
+        </ol>
+
+        <div class="gate__status" id="gateStatus" data-tone="loading">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="gateStatusText">Cargando modelo de IA…</span>
+        </div>
+
+        <button class="btn" id="startBtn" type="button" disabled>Cargando…</button>
+
+        <p class="gate__note">El video se procesa en tu dispositivo: no se sube ni se guarda. Necesita HTTPS (GitHub Pages) o localhost.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <noscript>
+    <p style="padding:24px;color:#eef2f7;font-family:sans-serif">Esta app necesita JavaScript activado.</p>
+  </noscript>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
