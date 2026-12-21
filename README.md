@@ -39,11 +39,13 @@ git remote add origin https://github.com/eliasescalante/AppWebCam.git
 git push -u origin main
 ```
 
+> Si ya tenés otra app publicada en este repo y no querés pisarla, avisame: se puede mover todo a una carpeta (`/form/`) y ajustar `path` en el workflow.
+
 Después, **una sola vez**:
 
 1. Entrá a `https://github.com/eliasescalante/AppWebCam/settings/pages`.
-2. En **Source** elegí **GitHub Actions**.
-3. Esperá el workflow *Deploy to GitHub Pages* (pestaña **Actions**).
+2. En **Source** elegí **GitHub Actions** (sin esto el workflow falla en el paso *Setup Pages*).
+3. Si el workflow ya había corrido, re-ejecutalo desde la pestaña **Actions** (*Re-run all jobs*) o hacé otro push.
 4. La app queda en **https://eliasescalante.github.io/AppWebCam/**
 
 > Si preferís no usar Actions: en **Source** elegí *Deploy from a branch* → `main` / `/ (root)` y borrá `.github/workflows/pages.yml`.
