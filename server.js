@@ -68,7 +68,7 @@ server.listen(PORT, () => {
     .filter((net) => net && net.family === "IPv4" && !net.internal)
     .map((net) => `http://${net.address}:${PORT}`);
 
-  console.log(`\n  FORM · servidor local\n`);
+  console.log(`\n  Che, Bajá Más · servidor local\n`);
   console.log(`  Local:  http://localhost:${PORT}`);
   for (const url of lan) console.log(`  LAN:    ${url}   (la cámara NO funciona por HTTP en el celular)`);
   console.log(`\n  Para el celular usá GitHub Pages (HTTPS) o un túnel HTTPS.\n`);

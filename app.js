@@ -3,7 +3,7 @@
  * =============================================================================
  * Cámara + MediaPipe Pose Landmarker + HUD.
  * La lógica de conteo (ángulos, histéresis, feedback) vive en exercises.js.
- * Acá sólo orquestamos: modelo, cámara, loop de detección, dibujo y UI.
+ * Acá sólo orquestamos: modelo de pose, cámara, loop de detección, dibujo y UI.
  * =============================================================================
  */
 
@@ -22,6 +22,7 @@ const MODEL_URL =
 const STORAGE_KEYS = {
   exercise: "form.exercise",
   muted: "form.muted",
+  name: "form.name",
 };
 
 /** Conexiones del esqueleto que dibujamos (modelo de 33 puntos). */
@@ -39,10 +40,10 @@ const CONNECTIONS = [
 /** Paleta del esqueleto según el estado del ejercicio. */
 const TONES = {
   none: { line: "rgba(0,0,0,0)", glow: "rgba(0,0,0,0)", joint: "rgba(0,0,0,0)" },
-  idle: { line: "rgba(238, 242, 247, 0.92)", glow: "rgba(255, 255, 255, 0.16)", joint: "#ffffff" },
-  good: { line: "#2ee6a8", glow: "rgba(46, 230, 168, 0.24)", joint: "#d8fff4" },
-  warn: { line: "#ffc857", glow: "rgba(255, 200, 87, 0.24)", joint: "#fff1cf" },
-  bad: { line: "#ff6b6b", glow: "rgba(255, 107, 107, 0.24)", joint: "#ffdede" },
+  idle: { line: "rgba(240, 244, 252, 0.92)", glow: "rgba(255, 255, 255, 0.16)", joint: "#ffffff" },
+  good: { line: "#c9ff3d", glow: "rgba(201, 255, 61, 0.26)", joint: "#f2ffc9" },
+  warn: { line: "#ffc24b", glow: "rgba(255, 194, 75, 0.26)", joint: "#ffe9c2" },
+  bad: { line: "#ff5c7a", glow: "rgba(255, 92, 122, 0.26)", joint: "#ffd4dc" },
 };
 
 /* ========================================================================== *
@@ -57,6 +58,8 @@ const els = {
   canvas: $("overlay"),
   picker: $("picker"),
   cameraHint: $("cameraHint"),
+  nameInput: $("nameInput"),
+  gateName: $("gateName"),
   repValue: $("repValue"),
   timerValue: $("timerValue"),
   angleValue: $("angleValue"),
@@ -88,12 +91,14 @@ const state = {
   tracking: false, // sesión corriendo (detectando + contando)
   starting: false, // mientras se pide cámara / modelo
   muted: false,
+  name: "", // nombre del usuario para personalizar los mensajes
   elapsedMs: 0, // tiempo acumulado de la sesión
   segmentStart: 0, // inicio del tramo actual del cronómetro
   timerId: 0,
   rafId: 0,
   lastVideoTime: -1,
   wakeLock: null,
+  lastOut: null, // último resultado del tracker (para refrescar el HUD)
   hud: { feedback: "", tone: "", angle: "", badge: "" }, // cache anti-repintado
 };
 
@@ -112,31 +117,30 @@ async function init() {
   buildPicker();
   bindUI();
   applyPrefsToUI();
+  els.nameInput.value = state.name;
+  els.gateName.value = state.name;
   els.cameraHint.textContent = EXERCISES[state.exerciseId].cue;
 
   // getUserMedia sólo existe en contextos seguros (HTTPS o localhost).
   if (!window.isSecureContext) {
-    setGateStatus(
-      "La cámara necesita HTTPS. Subí la app a GitHub Pages o abrila en localhost.",
-      "error",
-    );
+    setGateStatus("Necesitás HTTPS para usar la cámara. Abrí la app desde GitHub Pages o en localhost.", "error");
     els.startBtn.textContent = "Reintentar";
     els.startBtn.disabled = false;
     return;
   }
 
-  setGateStatus("Cargando modelo de IA…", "loading");
+  setGateStatus("Cargando…", "loading");
   els.startBtn.textContent = "Cargando…";
   els.startBtn.disabled = true;
 
   try {
     await loadModel();
-    setGateStatus("Modelo listo. Todo se procesa en tu dispositivo.", "ready");
-    els.startBtn.textContent = "Activar cámara";
+    setGateStatus("Listo para entrenar", "ready");
+    els.startBtn.textContent = "Empezar";
     els.startBtn.disabled = false;
   } catch (err) {
-    console.error("[FORM] No se pudo cargar el modelo", err);
-    setGateStatus("No pudimos cargar el modelo de IA. Revisá tu conexión e intentá de nuevo.", "error");
+    console.error("[BajáMás] No se pudo cargar el modelo", err);
+    setGateStatus("No se pudo iniciar. Revisá tu conexión e intentá de nuevo.", "error");
     els.startBtn.textContent = "Reintentar";
     els.startBtn.disabled = false;
   }
@@ -165,7 +169,7 @@ async function loadModel() {
     state.landmarker = await PoseLandmarker.createFromOptions(fileset, options);
   } catch (err) {
     // Algunos navegadores/dispositivos no soportan la GPU: caemos a CPU.
-    console.warn("[FORM] GPU no disponible, reintentando en CPU", err);
+    console.warn("[BajáMás] GPU no disponible, reintentando en CPU", err);
     options.baseOptions.delegate = "CPU";
     state.landmarker = await PoseLandmarker.createFromOptions(fileset, options);
   }
@@ -196,7 +200,7 @@ async function startCamera(facing) {
   try {
     await els.video.play();
   } catch (err) {
-    console.warn("[FORM] play() rechazado", err);
+    console.warn("[BajáMás] play() rechazado", err);
   }
 
   await waitForMetadata(els.video);
@@ -241,12 +245,12 @@ async function flipCamera() {
     if (wasTracking) resumeSession();
     setFeedback(next === "user" ? "Cámara frontal" : "Cámara trasera", "idle");
   } catch (err) {
-    console.error("[FORM] No se pudo cambiar de cámara", err);
+    console.error("[BajáMás] No se pudo cambiar de cámara", err);
     setFeedback(describeError(err), "bad");
     try {
       await startCamera(state.facing);
     } catch (err2) {
-      console.error("[FORM] Tampoco pudimos volver a la cámara anterior", err2);
+      console.error("[BajáMás] Tampoco pudimos volver a la cámara anterior", err2);
     }
     if (wasTracking) resumeSession();
   } finally {
@@ -269,7 +273,7 @@ async function begin() {
     ensureAudio(); // desbloquea el audio con el gesto del usuario
 
     if (!state.landmarker) {
-      setGateStatus("Cargando modelo de IA…", "loading");
+      setGateStatus("Cargando…", "loading");
       await loadModel();
     }
 
@@ -279,7 +283,7 @@ async function begin() {
     hideGate();
     startSession();
   } catch (err) {
-    console.error("[FORM] Error al iniciar", err);
+    console.error("[BajáMás] Error al iniciar", err);
     setGateStatus(describeError(err), "error");
     els.startBtn.textContent = "Reintentar";
     els.startBtn.disabled = false;
@@ -303,7 +307,9 @@ function startSession() {
   startLoop();
   requestWakeLock();
 
-  setFeedback(state.tracker.exercise.messages.long, "idle");
+  setFeedback(personalize(state.tracker.exercise.messages.long, "idle"), "idle");
+  // La píldora activa puede estar fuera de vista si el ejercicio quedó guardado.
+  requestAnimationFrame(() => revealActivePill());
 }
 
 function pauseSession() {
@@ -318,7 +324,7 @@ function pauseSession() {
   els.playBtn.setAttribute("aria-label", "Continuar");
   els.stageBadge.textContent = "PAUSADO";
   els.stageBadge.dataset.stage = "paused";
-  setFeedback("En pausa. Tocá play para seguir.", "idle");
+  setFeedback("En pausa · tocá play", "idle");
 }
 
 function resumeSession() {
@@ -350,7 +356,7 @@ function resetSession() {
 
   els.stageBadge.textContent = state.tracking ? "LISTO" : "PAUSADO";
   els.stageBadge.dataset.stage = state.tracking ? "none" : "paused";
-  setFeedback(state.tracker.exercise.messages.long, "idle");
+  setFeedback(personalize(state.tracker.exercise.messages.long, "idle"), "idle");
 }
 
 /* ========================================================================== *
@@ -424,7 +430,7 @@ function loop() {
   try {
     results = state.landmarker.detectForVideo(video, now);
   } catch (err) {
-    console.warn("[FORM] detectForVideo falló", err);
+    console.warn("[BajáMás] detectForVideo falló", err);
     return;
   }
 
@@ -436,7 +442,7 @@ function handleResults(results, now) {
 
   const out = state.tracker.update(landmarks, { aspect: getAspect(), now });
 
-  drawSkeleton(landmarks, out.tone, state.tracker.exercise.keyPoints);
+  drawSkeleton(landmarks, out.tone, state.tracker.exercise.keyPoints, state.tracker.exercise.lines);
   updateHUD(out);
 
   if (out.repCompleted) {
@@ -459,6 +465,8 @@ function handleResults(results, now) {
  * ========================================================================== */
 
 function updateHUD(out) {
+  state.lastOut = out;
+
   const ex = state.tracker.exercise;
 
   let badge = "LISTO";
@@ -485,13 +493,14 @@ function updateHUD(out) {
     state.hud.badge = badge;
   }
 
-  const angle = out.angle != null ? `${Math.round(out.angle)}°` : "—°";
+  const unit = ex.unit || "°";
+  const angle = out.angle != null ? `${Math.round(out.angle)}${unit}` : `—${unit}`;
   if (angle !== state.hud.angle) {
     els.angleValue.textContent = angle;
     state.hud.angle = angle;
   }
 
-  setFeedback(out.feedback.text, out.feedback.tone);
+  setFeedback(personalize(out.feedback.text, out.feedback.tone), out.feedback.tone);
 }
 
 function setFeedback(text, tone = "idle") {
@@ -555,12 +564,13 @@ function clearOverlay() {
   ctx.clearRect(0, 0, w, h);
 }
 
-function drawSkeleton(landmarks, tone = "idle", keyPoints = []) {
+function drawSkeleton(landmarks, tone = "idle", keyPoints = [], extraLines = []) {
   const { w, h } = prepareCanvas();
   ctx.clearRect(0, 0, w, h);
 
   if (!landmarks || landmarks.length === 0) return;
 
+  const lines = extraLines.length ? CONNECTIONS.concat(extraLines) : CONNECTIONS;
   const view = projectView(w, h);
   const palette = TONES[tone] || TONES.idle;
 
@@ -580,7 +590,7 @@ function drawSkeleton(landmarks, tone = "idle", keyPoints = []) {
   ctx.strokeStyle = palette.glow;
   ctx.lineWidth = 11;
   ctx.beginPath();
-  for (const [a, b] of CONNECTIONS) {
+  for (const [a, b] of lines) {
     if (!visible(a) || !visible(b)) continue;
     ctx.moveTo(pts[a].x, pts[a].y);
     ctx.lineTo(pts[b].x, pts[b].y);
@@ -591,7 +601,7 @@ function drawSkeleton(landmarks, tone = "idle", keyPoints = []) {
   ctx.strokeStyle = palette.line;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
-  for (const [a, b] of CONNECTIONS) {
+  for (const [a, b] of lines) {
     if (!visible(a) || !visible(b)) continue;
     ctx.moveTo(pts[a].x, pts[a].y);
     ctx.lineTo(pts[b].x, pts[b].y);
@@ -693,6 +703,26 @@ function syncPicker() {
     btn.setAttribute("aria-selected", String(active));
     btn.tabIndex = active ? 0 : -1;
   }
+  revealActivePill();
+}
+
+/**
+ * Con 5 ejercicios el selector se desplaza en horizontal: centra la píldora
+ * activa. Sólo toca el scroll del picker (no mueve la página).
+ */
+function revealActivePill(smooth = false) {
+  const active = els.picker.querySelector('.pill[aria-selected="true"]');
+  if (!active || els.picker.clientWidth === 0) return;
+
+  const box = els.picker.getBoundingClientRect();
+  const pill = active.getBoundingClientRect();
+  const left =
+    els.picker.scrollLeft + (pill.left - box.left) - (box.width - pill.width) / 2;
+
+  els.picker.scrollTo({
+    left: Math.max(0, left),
+    behavior: smooth ? "smooth" : "auto",
+  });
 }
 
 function selectExercise(id) {
@@ -700,6 +730,7 @@ function selectExercise(id) {
 
   state.exerciseId = id;
   state.tracker = createTracker(id);
+  state.lastOut = null;
   localStorage.setItem(STORAGE_KEYS.exercise, id);
 
   els.cameraHint.textContent = EXERCISES[id].cue;
@@ -707,13 +738,14 @@ function selectExercise(id) {
 
   els.repValue.textContent = "0";
   state.hud = { feedback: "", tone: "", angle: "", badge: "" };
+  els.angleValue.textContent = `—${EXERCISES[id].unit || "°"}`;
 
   resetTimer();
   if (state.tracking) startTimer();
 
   els.stageBadge.textContent = state.tracking ? "LISTO" : "PAUSADO";
   els.stageBadge.dataset.stage = state.tracking ? "none" : "paused";
-  setFeedback(EXERCISES[id].messages.long, "idle");
+  setFeedback(personalize(EXERCISES[id].messages.long, "idle"), "idle");
 }
 
 /* ========================================================================== *
@@ -725,6 +757,43 @@ function restorePrefs() {
   if (savedExercise && EXERCISES[savedExercise]) state.exerciseId = savedExercise;
 
   state.muted = localStorage.getItem(STORAGE_KEYS.muted) === "1";
+  state.name = sanitizeName(localStorage.getItem(STORAGE_KEYS.name) || "");
+}
+
+/* --------------------------- Nombre del usuario --------------------------- */
+
+/** Deja el nombre en un formato seguro y corto (máx. 16 caracteres). */
+function sanitizeName(raw) {
+  return String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
+}
+
+/**
+ * Personaliza los mensajes del entrenador con el nombre del usuario.
+ * Ej.: "Bajá un poco más" → "Elías, bajá un poco más"
+ *      "¡Buena rep!"      → "¡Buena, Elías!"
+ */
+function personalize(text, tone = "idle") {
+  const name = state.name;
+  if (!name) return text;
+
+  if (text === "¡Buena rep!") return `¡Buena, ${name}!`;
+  if (/^[¡¿]/.test(text)) return `${name}, ${text}`;
+  return `${name}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/** Mantiene sincronizados el input del HUD y el de la pantalla de inicio. */
+function onNameInput(source, value) {
+  const clean = sanitizeName(value);
+  state.name = clean;
+
+  if (clean) localStorage.setItem(STORAGE_KEYS.name, clean);
+  else localStorage.removeItem(STORAGE_KEYS.name);
+
+  const other = source === "gate" ? els.nameInput : els.gateName;
+  if (other.value !== clean) other.value = clean;
+
+  // Si hay un frame reciente, refrescamos el mensaje con el nombre nuevo.
+  if (state.lastOut) updateHUD(state.lastOut);
 }
 
 function applyPrefsToUI() {
@@ -755,6 +824,19 @@ function bindUI() {
   els.resetBtn.addEventListener("click", resetSession);
   els.soundBtn.addEventListener("click", toggleSound);
   els.flipBtn.addEventListener("click", flipCamera);
+
+  // Nombre: se puede escribir tanto en el HUD como en la pantalla de inicio.
+  els.nameInput.addEventListener("input", (e) => onNameInput("hud", e.target.value));
+  els.nameInput.addEventListener("blur", (e) => {
+    e.target.value = state.name;
+  });
+  els.gateName.addEventListener("input", (e) => onNameInput("gate", e.target.value));
+  els.gateName.addEventListener("blur", (e) => {
+    e.target.value = state.name;
+  });
+  els.gateName.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !els.startBtn.disabled) els.startBtn.click();
+  });
 
   window.addEventListener("resize", handleResize);
   window.addEventListener("orientationchange", () => setTimeout(handleResize, 250));

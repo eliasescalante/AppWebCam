@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>FORM · Contador de reps con IA</title>
-  <meta name="description" content="Contador inteligente de repeticiones y corrector de postura con la cámara de tu celular. Todo se procesa en tu dispositivo." />
+  <title>Che, Bajá Más · Contador de reps</title>
+  <meta name="description" content="Contá tus repeticiones con la cámara del celular. Postura en vivo, sin apps ni cuentas." />
 
-  <meta name="theme-color" content="#06070a" />
+  <meta name="theme-color" content="#06060b" />
   <meta name="color-scheme" content="dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="FORM" />
+  <meta name="apple-mobile-web-app-title" content="Bajá Más" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://storage.googleapis.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -34,12 +34,13 @@
       <div class="stage__shade" aria-hidden="true"></div>
     </div>
 
-    <!-- Barra superior -->
+    <!-- Barra superior: tu nombre + cambiar cámara -->
     <header class="hud topbar">
-      <div class="brand">
-        <span class="brand__dot" aria-hidden="true"></span>
-        <span>FORM</span>
-      </div>
+      <label class="name-chip" title="Tu nombre">
+        <span class="name-chip__dot" aria-hidden="true"></span>
+        <input id="nameInput" type="text" maxlength="16" placeholder="Tu nombre" autocomplete="given-name" autocapitalize="words" spellcheck="false" aria-label="Tu nombre" />
+      </label>
+
       <button id="flipBtn" class="icon-btn" type="button" aria-label="Cambiar cámara" title="Cambiar cámara" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
@@ -63,10 +64,16 @@
         <span class="reps__value" id="repValue">0</span>
         <span class="reps__unit">reps</span>
       </div>
+
       <div class="stats__meta">
-        <span class="meta__item"><span class="meta__label">Tiempo</span><span id="timerValue">00:00</span></span>
-        <span class="meta__sep" aria-hidden="true"></span>
-        <span class="meta__item"><span class="meta__label">Ángulo</span><span id="angleValue">—°</span></span>
+        <span class="chip" title="Tiempo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          <span id="timerValue">00:00</span>
+        </span>
+        <span class="chip" title="Ángulo o porcentaje">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 10 7l4 7 6-9" /><path d="M4 18h16" /></svg>
+          <span id="angleValue">—°</span>
+        </span>
         <span class="badge" id="stageBadge" data-stage="none">LISTO</span>
       </div>
     </section>
@@ -75,7 +82,7 @@
     <footer class="hud hud--dock">
       <div class="feedback" id="feedback" data-tone="idle" role="status" aria-live="polite">
         <span class="feedback__dot" aria-hidden="true"></span>
-        <span class="feedback__text" id="feedbackText">Activá la cámara para empezar</span>
+        <span class="feedback__text" id="feedbackText">Tocá empezar</span>
       </div>
 
       <div class="controls">
@@ -102,7 +109,7 @@
             <path d="M15.5 8.5a5 5 0 0 1 0 7" />
             <path d="M18.8 5.2a9 9 0 0 1 0 13.6" />
           </svg>
-          <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 5 6 9H3v6h3l5 4z" />
             <path d="m16 9 5 6" />
             <path d="m21 9-5 6" />
@@ -114,34 +121,34 @@
     <!-- Pantalla de inicio / carga / errores -->
     <div class="gate" id="gate">
       <div class="gate__inner">
-        <div class="gate__top">
-          <span class="gate__pill">IA en tu dispositivo</span>
-          <h1 class="gate__title">FORM<span>.</span></h1>
-          <p class="gate__sub">Contador de repeticiones con detección de postura en tiempo real. Apoyá el celular, entrená y dejá que la cámara cuente.</p>
+        <div class="gate__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M13.4 2 4.8 13.2h5.7L9.6 22l9.2-11.8h-5.9L13.4 2Z" fill="currentColor" /></svg>
         </div>
 
-        <ol class="gate__steps">
-          <li><b>1</b><span>Apoyá el celular <strong>de perfil</strong>, a 2–3 metros.</span></li>
-          <li><b>2</b><span>Elegí el ejercicio y activá la cámara.</span></li>
-          <li><b>3</b><span>Hacé las reps: la app cuenta y te corrige la postura.</span></li>
-        </ol>
+        <h1 class="gate__title">Che,<br /><span>Bajá Más.</span></h1>
+        <p class="gate__sub">Contá tus reps con la cámara del celu.</p>
+
+        <label class="field">
+          <span class="field__label">¿Cómo te llamás?</span>
+          <input id="gateName" class="field__input" type="text" maxlength="16" placeholder="Tu nombre" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+        </label>
 
         <div class="gate__status" id="gateStatus" data-tone="loading">
           <span class="spinner" aria-hidden="true"></span>
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="gateStatusText">Cargando modelo de IA…</span>
+          <span id="gateStatusText">Cargando…</span>
         </div>
 
         <button class="btn" id="startBtn" type="button" disabled>Cargando…</button>
 
-        <p class="gate__note">El video se procesa en tu dispositivo: no se sube ni se guarda. Necesita HTTPS (GitHub Pages) o localhost.</p>
+        <p class="gate__tip">Apoyá el celu de perfil, a 2–3 m. Nada se sube: todo queda en tu celu.</p>
       </div>
     </div>
 
   </main>
 
   <noscript>
-    <p style="padding:24px;color:#eef2f7;font-family:sans-serif">Esta app necesita JavaScript activado.</p>
+    <p style="padding:24px;color:#f4f6fb;font-family:sans-serif">Esta app necesita JavaScript activado.</p>
   </noscript>
 
   <script type="module" src="./app.js"></script>

@@ -1,14 +1,14 @@
 {
-  "name": "FORM — Contador de reps con IA",
-  "short_name": "FORM",
-  "description": "Contador inteligente de repeticiones y corrector de postura con la cámara del celular.",
+  "name": "Che, Bajá Más — Contador de reps",
+  "short_name": "Bajá Más",
+  "description": "Contá tus repeticiones con la cámara del celular. Postura en vivo, sin apps ni cuentas.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#06070a",
-  "theme_color": "#06070a",
+  "background_color": "#06060b",
+  "theme_color": "#06060b",
   "icons": [
     {
       "src": "./icon.svg",
